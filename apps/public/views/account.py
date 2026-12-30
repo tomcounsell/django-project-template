@@ -25,8 +25,14 @@ class UserSettingsForm(forms.ModelForm):
             "last_name": forms.TextInput(
                 attrs={"placeholder": "Smith", "class": "input"}
             ),
-            "email": forms.EmailInput(attrs={"disabled": True, "class": "input"}),
+            "email": forms.EmailInput(attrs={"class": "input"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A disabled form field ignores posted data and keeps the instance's
+        # value, so a profile POST can never change the account email.
+        self.fields["email"].disabled = True
 
 
 class SettingsView(LoginRequiredMixin, MainContentView):
