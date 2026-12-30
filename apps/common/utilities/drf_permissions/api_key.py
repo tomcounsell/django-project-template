@@ -8,8 +8,9 @@ class HasUserAPIKey(HasAPIKey):
     """
     Permission class that checks if the request has a valid user API key.
 
-    If the API key is valid, it attaches the associated user to the request,
-    allowing views to identify the user making the request.
+    If the API key is valid and its user is active, it attaches the user to
+    the request, allowing views to identify the user making the request. A
+    deactivated user's keys are refused.
     """
 
     model = UserAPIKey
@@ -26,7 +27,7 @@ class HasUserAPIKey(HasAPIKey):
         # Check if the API key exists and get the associated user
         try:
             api_key = self.model.objects.get_from_key(key)
-            if not api_key:
+            if not api_key or not api_key.user.is_active:
                 return False
 
             # Add the user to the request object
