@@ -2,15 +2,26 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import AbstractUser
 
+from apps.common import sign_in_lock
 from apps.public.views.helpers.main_content_view import MainContentView
 
 
 class LoginView(auth_views.LoginView):
     template_name = "account/login.html"
     redirect_authenticated_user = True
+
+
+class UnlockingSetPasswordForm(SetPasswordForm):
+    """Password reset form that also lifts a wrong-password lock."""
+
+    def save(self, commit=True):
+        user = super().save(commit)
+        sign_in_lock.clear_for_user(user)
+        return user
 
 
 # Assuming AbstractUser is being used directly
@@ -25,8 +36,14 @@ class UserSettingsForm(forms.ModelForm):
             "last_name": forms.TextInput(
                 attrs={"placeholder": "Smith", "class": "input"}
             ),
-            "email": forms.EmailInput(attrs={"disabled": True, "class": "input"}),
+            "email": forms.EmailInput(attrs={"class": "input"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A disabled form field ignores posted data and keeps the instance's
+        # value, so a profile POST can never change the account email.
+        self.fields["email"].disabled = True
 
 
 class SettingsView(LoginRequiredMixin, MainContentView):

@@ -119,3 +119,11 @@ if SELENIUM_AVAILABLE:
 
         # Quit the driver after the test is complete
         driver.quit()
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    """Start every test with an empty cache (sign-in lock counts live there)."""
+    from django.core.cache import cache
+
+    cache.clear()

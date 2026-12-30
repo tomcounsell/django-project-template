@@ -1,8 +1,8 @@
-import hashlib
 from datetime import datetime
 from typing import Any
 
 from django.contrib.auth.models import AbstractUser
+from django.core.signing import BadSignature, TimestampSigner
 from django.db import models
 from django.db.models.query import QuerySet
 from django.utils import timezone
@@ -114,26 +114,42 @@ class User(AbstractUser, Timestampable):
             "is_active": self.is_active,
         }
 
+    LOGIN_CODE_SALT = "login-link"
+    LOGIN_CODE_MAX_AGE = 60 * 60 * 24  # seconds
+
+    def _login_code_payload(self) -> dict:
+        return {
+            "u": self.pk,
+            "l": self.last_login.isoformat() if self.last_login else "",
+        }
+
     @property
-    def four_digit_login_code(self) -> str:
+    def login_code(self) -> str:
         """
-        Generates a deterministic 4-digit login code for the user.
+        A sign-in code for this user's emailed login link.
 
-        This creates a unique code based on the user's ID, email, and last login time.
-        For test accounts (email ending with @example.com), it returns a fixed code.
-
-        Returns:
-            str: A 4-digit login verification code
-
-        Note:
-            This is useful for implementing email-based login verification or two-factor authentication.
+        A signed token (keyed by SECRET_KEY) over the user's id and last
+        sign-in time, so it cannot be computed without the key, and it stops
+        working once the user signs in. Check it with check_login_code.
         """
-        if self.email.endswith("@example.com"):
-            return "1234"  # for test accounts
-        hash_object = hashlib.md5(
-            bytes(f"{self.id}{self.email}{self.last_login}", encoding="utf-8")
+        return TimestampSigner(salt=self.LOGIN_CODE_SALT).sign_object(
+            self._login_code_payload()
         )
-        return str(int(hash_object.hexdigest(), 16))[-4:]
+
+    def check_login_code(self, code: str, max_age: int | None = None) -> bool:
+        """
+        True only for this user's own unexpired code whose last sign-in still
+        matches (LOGIN_CODE_MAX_AGE, 24 hours, unless max_age is given).
+        """
+        if max_age is None:
+            max_age = self.LOGIN_CODE_MAX_AGE
+        try:
+            payload = TimestampSigner(salt=self.LOGIN_CODE_SALT).unsign_object(
+                code, max_age=max_age
+            )
+        except (BadSignature, TypeError, ValueError):
+            return False
+        return payload == self._login_code_payload()
 
     @property
     def is_agreed_to_terms(self) -> bool:
@@ -191,6 +207,7 @@ class User(AbstractUser, Timestampable):
         """
         from django.conf import settings
         from django.urls import reverse
+        from django.utils.http import urlencode
 
         # Construct the base URL (with https:// if not already present)
         hostname = settings.HOSTNAME
@@ -199,13 +216,10 @@ class User(AbstractUser, Timestampable):
 
         # Get the login URL with code parameter
         login_path = reverse("public:account-login")
-        url = f"{hostname}{login_path}?code={self.four_digit_login_code}"
-
-        # Add next parameter if provided
+        query = {"code": self.login_code}
         if next_url:
-            url = f"{url}&next={next_url}"
-
-        return url
+            query["next"] = next_url
+        return f"{hostname}{login_path}?{urlencode(query)}"
 
     # MODEL FUNCTIONS
     def __str__(self) -> str:

@@ -100,6 +100,7 @@ urlpatterns += [
         "account/password/reset/<uidb64>/<token>/",
         auth_views.PasswordResetConfirmView.as_view(
             template_name="account/password/reset_confirm.html",
+            form_class=account.UnlockingSetPasswordForm,
             success_url=reverse_lazy("public:password-reset-complete"),
         ),
         name="password-reset-confirm",

@@ -210,7 +210,12 @@ send_login_code_email
 
     send_login_code_email(user, next_url=None)
 
-Send a magic link login email to a user.
+Send a magic link login email to a user. The link carries ``user.login_code``,
+a token signed with ``SECRET_KEY`` over the user's id and last sign-in time;
+the view that accepts it checks it with ``user.check_login_code(code)``, which
+is true only for that user's code, for 24 hours, and until the user next signs
+in. That view must also refuse an inactive user and call ``login()``, which
+moves ``last_login`` and so makes the link single-use.
 
 :param User user: User model instance
 :param str next_url: Optional URL to redirect to after successful login

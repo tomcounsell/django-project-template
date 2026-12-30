@@ -3,12 +3,20 @@ Test the account settings form layout and styling.
 """
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 User = get_user_model()
 
 
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        },
+    }
+)
 class AccountSettingsFormTestCase(TestCase):
     """Test case for the account settings form."""
 
@@ -23,7 +31,7 @@ class AccountSettingsFormTestCase(TestCase):
         )
         self.client = Client()
         self.client.login(username="testuser", password="password123")
-        self.url = reverse("account_settings")
+        self.url = reverse("public:account-settings")
 
     def test_account_settings_form_layout(self):
         """Test that the account settings form has the correct layout."""
@@ -46,8 +54,11 @@ class AccountSettingsFormTestCase(TestCase):
         self.assertContains(response, "w-full")
         self.assertContains(response, "rounded-xs")
 
+        # The email is shown read-only
+        self.assertContains(response, 'id="id_email" value="test@example.com" disabled')
+
     def test_form_submission(self):
-        """Test that the account settings form can be submitted successfully."""
+        """Names save; a posted email is ignored because the email is read-only."""
         data = {
             "first_name": "Updated",
             "last_name": "Name",
@@ -60,7 +71,29 @@ class AccountSettingsFormTestCase(TestCase):
         # Refresh user from database
         self.user.refresh_from_db()
 
-        # Check that user details were updated
         self.assertEqual(self.user.first_name, "Updated")
         self.assertEqual(self.user.last_name, "Name")
-        self.assertEqual(self.user.email, "updated@example.com")
+        self.assertEqual(self.user.email, "test@example.com")
+
+    def test_post_with_only_email_keeps_email(self):
+        """A crafted POST cannot change the account email."""
+        self.client.post(
+            self.url,
+            {"first_name": "Test", "last_name": "User", "email": "x@example.org"},
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "test@example.com")
+
+    def test_form_ignores_email(self):
+        """The form itself keeps the instance's email whatever is posted."""
+        from apps.public.views.account import UserSettingsForm
+
+        form = UserSettingsForm(
+            {"first_name": "A", "last_name": "B", "email": "x@example.org"},
+            instance=self.user,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "test@example.com")
+        self.assertEqual(self.user.first_name, "A")
