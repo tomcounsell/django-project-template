@@ -2,15 +2,26 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import AbstractUser
 
+from apps.common import sign_in_lock
 from apps.public.views.helpers.main_content_view import MainContentView
 
 
 class LoginView(auth_views.LoginView):
     template_name = "account/login.html"
     redirect_authenticated_user = True
+
+
+class UnlockingSetPasswordForm(SetPasswordForm):
+    """Password reset form that also lifts a wrong-password lock."""
+
+    def save(self, commit=True):
+        user = super().save(commit)
+        sign_in_lock.clear_for_user(user)
+        return user
 
 
 # Assuming AbstractUser is being used directly

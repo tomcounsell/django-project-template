@@ -1139,7 +1139,9 @@ Authentication Backends
 EmailAuthBackend
 ~~~~~~~~~~~~~~~~
 
-Allow users to authenticate with email address instead of username.
+Allow users to authenticate with email address instead of username. It
+refuses deactivated users, treats an email shared by two accounts as no
+match, and honours the wrong-password lock below.
 
 **Configuration in settings.py:**
 
@@ -1147,8 +1149,27 @@ Allow users to authenticate with email address instead of username.
 
    AUTHENTICATION_BACKENDS = [
        'apps.common.utilities.django.backends.EmailAuthBackend',
-       'django.contrib.auth.backends.ModelBackend',  # Fallback to username
+       'apps.common.utilities.django.backends.LockingModelBackend',  # Fallback to username
    ]
+
+LockingModelBackend
+~~~~~~~~~~~~~~~~~~~
+
+The default backend (``settings/base.py``): Django's ``ModelBackend``, except
+that five wrong passwords for one username lock password sign-in for that
+username for 15 minutes (``apps/common/sign_in_lock.py``). The site login,
+the admin login and any other ``authenticate()`` call share the lock. A
+locked attempt gets the same "enter a correct username and password" error
+as a wrong password. A successful sign-in clears the count, and a password
+reset lifts the lock.
+
+- Counts live in Django's cache. They hold across processes only with a
+  shared cache (Redis, via ``REDIS_URL``); the ``LocMemCache`` fallback counts
+  per process, so the effective limit there is five per worker.
+- The lock is per username, so anyone who knows a username can block its
+  password sign-in for 15 minutes. That is the accepted trade-off; a password
+  reset lifts it at once. Unknown usernames lock the same way, so the lock
+  reveals nothing about which accounts exist.
 
 **Usage:**
 

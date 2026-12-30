@@ -153,6 +153,10 @@ mimetypes.add_type("text/css", ".css", True)
 
 # Authentication settings
 AUTH_USER_MODEL = "common.User"
+# Five wrong passwords lock a username's password sign-in for 15 minutes
+# (apps/common/sign_in_lock.py). The count needs a shared cache (REDIS_URL)
+# to hold across processes.
+AUTHENTICATION_BACKENDS = ["apps.common.utilities.django.backends.LockingModelBackend"]
 LOGIN_URL = "/account/login"
 LOGIN_REDIRECT_URL = "/"
 
