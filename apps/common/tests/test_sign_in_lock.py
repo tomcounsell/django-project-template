@@ -66,6 +66,24 @@ class SignInLockTestCase(TestCase):
         fail("ana", 10)
         self.assertIsNone(cache.get(sign_in_lock._key("failures", "ana")))
 
+    def test_parallel_failures_each_count(self):
+        """Two requests that both read the count before either writes still count twice."""
+        real_get = cache.get
+        seen = []
+
+        def stale_get(key, default=None, version=None):
+            # Every reader sees the count as it was before any of them wrote.
+            value = real_get(key, default, version)
+            if "failures" in key:
+                seen.append(value)
+                return seen[0]
+            return value
+
+        with mock.patch.object(cache, "get", side_effect=stale_get):
+            for _ in range(sign_in_lock.MAX_FAILURES):
+                sign_in_lock.record_failure("ana")
+        self.assertTrue(sign_in_lock.is_locked("ana"))
+
     def test_success_clears_the_count(self):
         fail("ana", 4)
         self.client.login(username="ana", password=PASSWORD)

@@ -45,12 +45,16 @@ def record_failure(username) -> None:
         return
     username = str(username)
     failures_key = _key("failures", username)
-    failures = cache.get(failures_key, 0) + 1
+    # add + incr, so parallel failures each count (incr is atomic in Redis).
+    cache.add(failures_key, 0, LOCK_SECONDS)
+    try:
+        failures = cache.incr(failures_key)
+    except ValueError:  # the count expired between add and incr
+        cache.add(failures_key, 1, LOCK_SECONDS)
+        failures = 1
     if failures >= MAX_FAILURES:
         cache.set(_key("until", username), time.time() + LOCK_SECONDS, LOCK_SECONDS)
         cache.delete(failures_key)
-    else:
-        cache.set(failures_key, failures, LOCK_SECONDS)
 
 
 def clear(*usernames) -> None:

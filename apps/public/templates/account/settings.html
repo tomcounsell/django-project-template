@@ -12,7 +12,7 @@
   Section 1: Basic Information
   - First Name: User's first name
   - Last Name: User's last name
-  - Email: User's email address (also serves as username)
+  - Email: User's email address, shown read-only
   - Save button: Updates the user's basic information
 
   Section 2: Password Management
@@ -84,8 +84,9 @@
                 Email address
               </label>
               <div class="mt-2">
-                <input type="email" name="email" id="id_email" value="{{ user_form.email.value|default:'' }}"
-                  class="w-full px-3 py-2 border {% if user_form.email.errors %}border-red-500{% else %}border-gray-300{% endif %} bg-white rounded-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+                <input type="email" name="email" id="id_email" value="{{ user_form.email.value|default:'' }}" disabled
+                  class="w-full px-3 py-2 border border-gray-300 bg-gray-100 text-gray-500 rounded-xs" />
+                <p class="mt-2 text-sm text-gray-500">Your email address can't be changed here.</p>
                 {% if user_form.email.errors %}
                   <p class="mt-2 text-sm text-red-600">{{ user_form.email.errors.0 }}</p>
                 {% endif %}

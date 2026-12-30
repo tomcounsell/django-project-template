@@ -1170,6 +1170,8 @@ reset lifts the lock.
   password sign-in for 15 minutes. That is the accepted trade-off; a password
   reset lifts it at once. Unknown usernames lock the same way, so the lock
   reveals nothing about which accounts exist.
+- The count is kept per name typed, so with ``EmailAuthBackend`` enabled too,
+  a username and its email each get five tries.
 
 **Usage:**
 

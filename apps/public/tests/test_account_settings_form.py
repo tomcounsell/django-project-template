@@ -54,6 +54,9 @@ class AccountSettingsFormTestCase(TestCase):
         self.assertContains(response, "w-full")
         self.assertContains(response, "rounded-xs")
 
+        # The email is shown read-only
+        self.assertContains(response, 'id="id_email" value="test@example.com" disabled')
+
     def test_form_submission(self):
         """Names save; a posted email is ignored because the email is read-only."""
         data = {
