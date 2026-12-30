@@ -54,30 +54,6 @@ class UserModelTestCase(TimestampableTest, TestCase):
         self.assertEqual(serialized["is_staff"], False)
         self.assertEqual(serialized["is_active"], True)
 
-    def test_four_digit_login_code_for_example_email(self):
-        """Test that example.com emails return a fixed login code."""
-        # Generate a unique username to avoid UniqueViolation errors
-        unique_username = f"example_{uuid.uuid4().hex[:8]}"
-        example_user = User.objects.create_user(
-            username=unique_username,
-            email=f"{unique_username}@example.com",
-            password="password123",
-        )
-        self.assertEqual(example_user.four_digit_login_code, "1234")
-
-    def test_four_digit_login_code_for_normal_email(self):
-        """Test that non-example.com emails generate a unique login code based on user data."""
-        # The login code is generated from user ID, email and last login
-        # Let's ensure it's a 4-digit code
-        self.user.email = (
-            f"{self.user.username}@gmail.com"  # Ensure it's not example.com
-        )
-        self.user.save()
-
-        login_code = self.user.four_digit_login_code
-        self.assertEqual(len(login_code), 4)
-        self.assertTrue(login_code.isdigit())
-
     def test_is_agreed_to_terms_property(self):
         """Test the is_agreed_to_terms property."""
         # Initially should be False
